@@ -1,0 +1,954 @@
+<!DOCTYPE html>
+<html lang="te">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Retailer Code Outstanding System</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Noto+Sans+Telugu:wght@400;600;700&family=Rajdhani:wght@400;600;700&display=swap');
+
+:root {
+  --saffron: #FF6B00;
+  --gold:    #FFB800;
+  --dark-bg: #0D0F14;
+  --card-bg: #161B24;
+  --card2:   #1E2536;
+  --border:  #2A3448;
+  --text:    #E8EDF5;
+  --muted:   #8892A4;
+  --green:   #22C55E;
+  --red:     #EF4444;
+  --yellow:  #F59E0B;
+}
+
+* { margin:0; padding:0; box-sizing:border-box; }
+
+body {
+  font-family:'Rajdhani','Noto Sans Telugu',sans-serif;
+  background:var(--dark-bg); color:var(--text); min-height:100vh;
+  background-image:
+    radial-gradient(ellipse at 20% 20%,rgba(255,107,0,0.08) 0%,transparent 50%),
+    radial-gradient(ellipse at 80% 80%,rgba(255,184,0,0.05) 0%,transparent 50%);
+}
+
+/* ── HEADER ── */
+.header {
+  background:linear-gradient(135deg,var(--card-bg),var(--card2));
+  border-bottom:2px solid var(--saffron);
+  padding:16px 28px; display:flex; align-items:center; gap:14px;
+  box-shadow:0 4px 30px rgba(255,107,0,0.15); flex-wrap:wrap;
+}
+.logo { width:46px; height:46px; border-radius:12px; flex-shrink:0;
+  background:linear-gradient(135deg,var(--saffron),var(--gold));
+  display:flex; align-items:center; justify-content:center;
+  font-size:22px; box-shadow:0 4px 15px rgba(255,107,0,0.4); }
+.header h1 { font-size:20px; font-weight:700; letter-spacing:1px; }
+.header p  { font-size:12px; color:var(--muted); margin-top:1px; }
+.hdr-right { margin-left:auto; text-align:right; font-size:12px; color:var(--muted); }
+.hdr-right strong { color:var(--gold); display:block; font-size:14px; }
+
+/* ── UPLOAD AREA ── */
+.upload-zone {
+  border:2px dashed var(--saffron); border-radius:16px;
+  background:linear-gradient(135deg,rgba(255,107,0,0.07),rgba(255,184,0,0.03));
+  padding:32px 28px; margin-bottom:20px; cursor:pointer;
+  position:relative; overflow:hidden; transition:all 0.3s;
+  display:flex; align-items:center; gap:20px; flex-wrap:wrap;
+}
+.upload-zone:hover, .upload-zone.drag-over {
+  border-color:var(--gold); background:rgba(255,107,0,0.12);
+  box-shadow:0 0 32px rgba(255,107,0,0.2);
+}
+.upload-zone.loaded {
+  border-style:solid; border-color:var(--green);
+  background:rgba(34,197,94,0.06);
+}
+.upload-zone input[type=file] {
+  position:absolute; inset:0; opacity:0; cursor:pointer; width:100%; height:100%;
+}
+.uz-icon { font-size:48px; flex-shrink:0; transition:all 0.3s; }
+.uz-body { flex:1; }
+.uz-body h3 { font-size:18px; font-weight:700; margin-bottom:5px; }
+.uz-body p  { font-size:13px; color:var(--muted); }
+.uz-body .uz-loaded { color:var(--green); font-size:13px; font-weight:600; margin-top:4px; display:none; }
+.uz-btn {
+  background:linear-gradient(135deg,var(--saffron),var(--gold));
+  color:#fff; border:none; padding:12px 26px; border-radius:10px;
+  font-size:14px; font-weight:700; letter-spacing:1px; white-space:nowrap;
+  font-family:'Rajdhani',sans-serif; pointer-events:none;
+  box-shadow:0 4px 14px rgba(255,107,0,0.3);
+}
+.uz-progress {
+  position:absolute; bottom:0; left:0; height:3px;
+  background:linear-gradient(90deg,var(--saffron),var(--green));
+  width:0; transition:width 0.5s; border-radius:0 0 16px 16px;
+}
+
+/* stats bar */
+.stats-bar {
+  display:none; background:var(--card2); border:1px solid var(--border);
+  border-radius:10px; padding:12px 18px; margin-bottom:22px;
+  align-items:center; gap:16px; flex-wrap:wrap;
+}
+.stats-bar.show { display:flex; }
+.sb-item { font-size:12px; color:var(--muted); }
+.sb-item strong { color:var(--gold); }
+.sb-sep { color:var(--border); font-size:18px; }
+.sb-hint { margin-left:auto; font-size:11px; color:var(--border); font-style:italic; }
+
+/* detected columns info */
+.col-detect {
+  display:none; background:rgba(34,197,94,0.06); border:1px solid rgba(34,197,94,0.2);
+  border-radius:8px; padding:10px 16px; margin-bottom:20px;
+  font-size:12px; color:var(--muted); flex-wrap:wrap; gap:10px;
+}
+.col-detect.show { display:flex; align-items:center; }
+.col-detect strong { color:var(--green); }
+.col-tag {
+  background:rgba(34,197,94,0.1); border:1px solid rgba(34,197,94,0.25);
+  border-radius:4px; padding:2px 8px; font-size:11px; color:var(--green);
+}
+
+/* ── EMPTY STATE ── */
+.empty-state { text-align:center; padding:60px 20px; }
+.empty-state.hide { display:none; }
+.empty-state .ei { font-size:64px; margin-bottom:16px; }
+.empty-state h2 { font-size:20px; color:var(--muted); margin-bottom:8px; }
+.empty-state p  { font-size:14px; color:var(--border); line-height:1.6; }
+
+/* ── SEARCH CARD ── */
+.search-card {
+  background:var(--card-bg); border:1px solid var(--border);
+  border-radius:16px; padding:22px 24px; margin-bottom:24px;
+  box-shadow:0 8px 32px rgba(0,0,0,0.3); position:relative; overflow:hidden;
+}
+.search-card::before {
+  content:''; position:absolute; top:0; left:0; right:0; height:3px;
+  background:linear-gradient(90deg,var(--saffron),var(--gold),var(--saffron));
+  background-size:200%; animation:shimmer 3s infinite;
+}
+@keyframes shimmer{0%{background-position:-200% 0}100%{background-position:200% 0}}
+.sc-label { font-size:13px; color:var(--muted); font-weight:600;
+  letter-spacing:1.5px; text-transform:uppercase; margin-bottom:14px; }
+.search-row { display:flex; gap:12px; align-items:center; flex-wrap:wrap; }
+.iw { flex:1; min-width:240px; position:relative; }
+.iw input {
+  width:100%; background:var(--dark-bg); border:1.5px solid var(--border);
+  border-radius:10px; padding:13px 16px 13px 44px; color:var(--text);
+  font-size:15px; font-family:'Rajdhani',sans-serif; font-weight:600;
+  letter-spacing:0.5px; transition:all 0.3s;
+}
+.iw input:focus { outline:none; border-color:var(--saffron); box-shadow:0 0 0 3px rgba(255,107,0,0.15); }
+.iw input::placeholder { color:var(--muted); font-weight:400; }
+.iw-icon { position:absolute; left:14px; top:50%; transform:translateY(-50%); font-size:18px; }
+.suggestions {
+  position:absolute; top:100%; left:0; right:0;
+  background:var(--card2); border:1px solid var(--border);
+  border-top:none; border-radius:0 0 10px 10px;
+  max-height:240px; overflow-y:auto; z-index:200; display:none;
+}
+.sugg-item { padding:10px 16px; cursor:pointer; border-bottom:1px solid var(--border); transition:background 0.15s; }
+.sugg-item:hover { background:var(--dark-bg); }
+.sugg-code { color:var(--saffron); font-weight:700; font-size:13px; }
+.sugg-name { color:var(--muted); font-size:12px; margin-top:1px; }
+.btn-search {
+  background:linear-gradient(135deg,var(--saffron),var(--gold));
+  color:#fff; border:none; padding:13px 28px; border-radius:10px;
+  font-size:15px; font-weight:700; cursor:pointer;
+  font-family:'Rajdhani',sans-serif; letter-spacing:1px;
+  box-shadow:0 4px 15px rgba(255,107,0,0.3); transition:all 0.3s;
+}
+.btn-search:hover { transform:translateY(-2px); box-shadow:0 6px 20px rgba(255,107,0,0.5); }
+
+/* ── RESULT CARD ── */
+.result-card {
+  display:none; background:var(--card-bg); border:1px solid var(--border);
+  border-radius:16px; overflow:hidden; margin-bottom:26px;
+  box-shadow:0 8px 32px rgba(0,0,0,0.35); animation:fadeUp 0.4s ease;
+}
+@keyframes fadeUp{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:translateY(0)}}
+.rc-head {
+  background:linear-gradient(135deg,#1a2235,#0f1621);
+  border-bottom:1px solid var(--border);
+  padding:18px 22px; display:flex; align-items:center; justify-content:space-between;
+  flex-wrap:wrap; gap:12px;
+}
+.rc-name { font-size:20px; font-weight:700; }
+.rc-code { font-size:13px; color:var(--saffron); font-weight:600; margin-top:3px; }
+.mbadge {
+  background:rgba(255,255,255,0.05); border:1px solid var(--border);
+  border-radius:6px; padding:5px 12px; font-size:12px; color:var(--muted);
+}
+.mbadge span { color:var(--text); font-weight:600; }
+.total-sec {
+  padding:22px 24px; display:flex; align-items:center; gap:20px;
+  border-bottom:1px solid var(--border); background:rgba(255,107,0,0.04); flex-wrap:wrap;
+}
+.total-lbl { font-size:14px; color:var(--muted); margin-bottom:4px; }
+.total-amt { font-size:36px; font-weight:700; color:var(--saffron); letter-spacing:1px; }
+.age-box {
+  margin-left:auto; text-align:center; background:var(--card2);
+  border-radius:12px; padding:14px 20px; border:1px solid var(--border);
+}
+.age-box .ab-num { font-size:28px; font-weight:700; color:var(--gold); }
+.age-box .ab-lbl { font-size:12px; color:var(--muted); margin-top:2px; }
+.aging-sec { padding:22px 24px; }
+.aging-sec h3 { font-size:12px; color:var(--muted); text-transform:uppercase; letter-spacing:1.5px; margin-bottom:14px; font-weight:600; }
+.aging-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(145px,1fr)); gap:12px; }
+.ai { background:var(--card2); border-radius:12px; padding:14px; border:1px solid var(--border); transition:transform 0.2s; }
+.ai:hover { transform:translateY(-2px); }
+.ai .ap { font-size:11px; color:var(--muted); margin-bottom:7px; font-weight:600; letter-spacing:1px; }
+.ai .av { font-size:18px; font-weight:700; color:var(--clr); }
+.ai .ab { height:3px; background:var(--border); border-radius:2px; margin-top:10px; overflow:hidden; }
+.ai .af { height:100%; border-radius:2px; background:var(--clr); transition:width 0.8s ease; }
+.ai.zero { opacity:0.4; }
+.c0{--clr:var(--green)} .c1{--clr:#84cc16} .c2{--clr:#eab308} .c3{--clr:var(--yellow)} .c4{--clr:#f97316} .c5{--clr:var(--red)}
+
+/* WhatsApp */
+.wa-sec { padding:22px 24px; border-top:1px solid var(--border); background:rgba(0,0,0,0.15); }
+.wa-sec h3 { font-size:12px; color:var(--muted); text-transform:uppercase; letter-spacing:1.5px; margin-bottom:14px; font-weight:600; }
+.wa-box {
+  background:#075E54; border-radius:12px; padding:18px;
+  font-size:14px; line-height:1.8; color:#fff;
+  white-space:pre-wrap; word-break:break-word;
+  border:1px solid rgba(255,255,255,0.1); position:relative;
+}
+.wa-box::before { content:'💬'; position:absolute; top:-10px; left:16px; font-size:18px; background:#075E54; padding:0 4px; }
+.btn-copy {
+  margin-top:12px; background:#25D366; color:#fff; border:none;
+  padding:10px 20px; border-radius:8px; font-size:14px; font-weight:700;
+  cursor:pointer; font-family:'Rajdhani',sans-serif;
+  display:inline-flex; align-items:center; gap:8px; transition:all 0.3s;
+}
+.btn-copy:hover { background:#1DAE58; transform:translateY(-1px); }
+.btn-copy.ok { background:var(--green); }
+
+/* not found */
+.not-found {
+  display:none; background:var(--card-bg); border:1px solid var(--red);
+  border-radius:12px; padding:16px 22px; color:var(--red);
+  font-size:15px; font-weight:600; margin-bottom:22px;
+}
+.not-found::before { content:'❌ '; }
+
+/* ── TABLE ── */
+.tbl-wrap {
+  background:var(--card-bg); border:1px solid var(--border);
+  border-radius:16px; overflow:hidden; box-shadow:0 8px 32px rgba(0,0,0,0.3);
+}
+.tbl-head {
+  padding:16px 22px; background:linear-gradient(135deg,#1a2235,#0f1621);
+  border-bottom:1px solid var(--border); display:flex;
+  align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px;
+}
+.tbl-head h2 { font-size:15px; font-weight:700; letter-spacing:1px; }
+.tbl-head input {
+  background:var(--dark-bg); border:1px solid var(--border); border-radius:8px;
+  padding:8px 14px; color:var(--text); font-size:13px;
+  font-family:'Rajdhani',sans-serif; width:210px;
+}
+.tbl-head input:focus { outline:none; border-color:var(--saffron); }
+.tbl-scroll { overflow-x:auto; }
+table { width:100%; border-collapse:collapse; font-size:13px; }
+thead th {
+  background:var(--card2); padding:11px 13px; text-align:left;
+  font-weight:700; color:var(--muted); text-transform:uppercase;
+  letter-spacing:0.8px; font-size:11px; border-bottom:1px solid var(--border);
+  white-space:nowrap; cursor:pointer; user-select:none;
+}
+thead th:hover { color:var(--saffron); }
+thead th.r { text-align:right; }
+tbody tr { border-bottom:1px solid rgba(255,255,255,0.04); transition:background 0.15s; cursor:pointer; }
+tbody tr:hover { background:rgba(255,107,0,0.06); }
+tbody td { padding:10px 13px; white-space:nowrap; }
+td.code-c { color:var(--saffron); font-weight:700; }
+td.name-c { font-weight:600; max-width:200px; overflow:hidden; text-overflow:ellipsis; }
+td.tot-c  { color:var(--gold); font-weight:700; text-align:right; }
+td.r      { text-align:right; font-weight:600; }
+.rv { color:var(--red)!important; }
+.gv { color:var(--green)!important; }
+.zv { color:var(--border)!important; }
+tfoot tr { background:var(--card2); border-top:2px solid var(--saffron); }
+tfoot td { padding:11px 13px; font-weight:700; color:var(--gold); text-align:right; font-size:13px; }
+tfoot td:first-child { text-align:left; color:var(--text); }
+tfoot td:nth-child(2) { text-align:left; }
+.pg-info {
+  padding:10px 22px; font-size:12px; color:var(--muted);
+  border-top:1px solid var(--border);
+  display:flex; justify-content:space-between; flex-wrap:wrap; gap:6px;
+}
+
+/* ── TOAST ── */
+.toast {
+  position:fixed; bottom:24px; right:24px; z-index:999;
+  background:var(--card2); border:1px solid var(--green);
+  color:var(--text); padding:13px 20px; border-radius:10px;
+  font-size:14px; font-weight:600;
+  transform:translateY(80px); opacity:0; transition:all 0.4s;
+  box-shadow:0 8px 32px rgba(0,0,0,0.5); pointer-events:none; max-width:340px;
+}
+.toast.show { transform:translateY(0); opacity:1; }
+.toast.err  { border-color:var(--red); }
+
+/* container */
+.wrap { max-width:1120px; margin:0 auto; padding:26px 20px; }
+
+@media(max-width:600px){
+  .header h1{font-size:16px} .wrap{padding:14px 10px}
+  .total-amt{font-size:26px} .age-box{display:none} .uz-btn{display:none}
+}
+</style>
+</head>
+<body>
+
+<div class="toast" id="toast"></div>
+
+<!-- HEADER -->
+<div class="header">
+  <div class="logo">🏪</div>
+  <div>
+    <h1>RETAILER CODE OUTSTANDING SYSTEM</h1>
+    <p id="hSub">Excel upload చేయండి → అన్ని Retailer వివరాలు load అవుతాయి</p>
+  </div>
+  <div class="hdr-right">
+    <strong id="hReportLabel" style="color:var(--saffron);font-size:13px;display:none"></strong>
+    <span id="hCount" style="font-size:12px;color:var(--muted)">—</span>
+  </div>
+</div>
+
+<div class="wrap">
+
+  <!-- ══ UPLOAD ZONE ══ -->
+  <div class="upload-zone" id="uploadZone"
+       ondragover="onDragOver(event)" ondragleave="onDragLeave(event)" ondrop="onDrop(event)">
+    <input type="file" accept=".xlsx,.xls" id="fileInput" onchange="onFileSelect(event)" />
+    <div class="uz-icon" id="uzIcon">📂</div>
+    <div class="uz-body">
+      <h3 id="uzTitle">Ageing Report Excel Upload చేయండి</h3>
+      <p id="uzHint">17th Feb, 19th Feb — ఏ రిపోర్ట్ అయినా ఇక్కడ drop చేయండి లేదా click చేయండి (.xlsx / .xls)</p>
+      <p class="uz-loaded" id="uzLoaded"></p>
+    </div>
+    <div class="uz-btn">📤 Upload</div>
+    <div class="uz-progress" id="uzProg"></div>
+  </div>
+
+  <!-- stats bar -->
+  <div class="stats-bar" id="statsBar">
+    <div class="sb-item">📁 <strong id="sbFile">—</strong></div>
+    <div class="sb-sep">|</div>
+    <div class="sb-item">📅 Report: <strong id="sbReportDate" style="color:var(--saffron)">—</strong></div>
+    <div class="sb-sep">|</div>
+    <div class="sb-item">🏪 Retailers: <strong id="sbCount">—</strong></div>
+    <div class="sb-sep">|</div>
+    <div class="sb-item">💰 Total Outstanding: <strong id="sbTotal">—</strong></div>
+    <div class="sb-hint">కొత్త రిపోర్ట్ వస్తే → మళ్ళీ Upload చేయండి → Data automatically update అవుతుంది</div>
+  </div>
+
+  <!-- detected columns -->
+  <div class="col-detect" id="colDetect">
+    <strong>✅ Detected:</strong>
+    <span id="cdInfo"></span>
+  </div>
+
+  <!-- EMPTY STATE -->
+  <div class="empty-state" id="emptyState">
+    <div class="ei">📊</div>
+    <h2>Excel File Upload చేయండి</h2>
+    <p>
+      వారానికి 2 సార్లు వచ్చే Ageing Report upload చేయండి<br>
+      <strong style="color:var(--saffron)">ఏ format అయినా పని చేస్తుంది</strong> — RC, ARD, DLR అన్నీ OK<br>
+      Upload చేసిన వెంటనే అన్ని Retailer Codes load అవుతాయి
+    </p>
+  </div>
+
+  <!-- MAIN CONTENT (hidden until loaded) -->
+  <div id="mainContent" style="display:none">
+
+    <!-- Search -->
+    <div class="search-card">
+      <div class="sc-label">🔍 Retailer Code ద్వారా వెతకండి</div>
+      <div class="search-row">
+        <div class="iw">
+          <span class="iw-icon">🏪</span>
+          <input type="text" id="searchInput"
+            placeholder="Retailer Code లేదా పేరు టైప్ చేయండి..."
+            autocomplete="off" oninput="onSearchInput()" onkeydown="onSearchKey(event)" />
+          <div class="suggestions" id="sugg"></div>
+        </div>
+        <button class="btn-search" onclick="doSearch()">వెతుకు</button>
+      </div>
+    </div>
+
+    <!-- Not Found -->
+    <div class="not-found" id="notFound">Retailer Code కనుగొనబడలేదు. దయచేసి మళ్ళీ try చేయండి.</div>
+
+    <!-- Result -->
+    <div class="result-card" id="resultCard">
+      <div class="rc-head">
+        <div>
+          <div class="rc-name" id="rName">—</div>
+          <div class="rc-code" id="rCode">—</div>
+        </div>
+        <div style="display:flex;gap:10px;flex-wrap:wrap" id="rMeta"></div>
+      </div>
+      <div class="total-sec">
+        <div>
+          <div class="total-lbl">💰 మొత్తం బకాయి (Total Outstanding)</div>
+          <div class="total-amt" id="rTotal">—</div>
+        </div>
+        <div class="age-box">
+          <div class="ab-num" id="rBuckets">—</div>
+          <div class="ab-lbl">Age Buckets<br>లో బకాయి</div>
+        </div>
+      </div>
+      <div class="aging-sec">
+        <h3>📊 Ageing వివరాలు</h3>
+        <div class="aging-grid" id="agingGrid"></div>
+      </div>
+      <div class="wa-sec">
+        <h3>📱 WhatsApp సందేశం</h3>
+        <div class="wa-box" id="waBox"></div>
+        <button class="btn-copy" id="copyBtn" onclick="copyWA()">
+          <span>📋</span> సందేశం కాపీ చేయండి
+        </button>
+      </div>
+    </div>
+
+    <!-- Full Table -->
+    <div class="tbl-wrap">
+      <div class="tbl-head">
+        <h2>📋 పూర్తి Ageing Report</h2>
+        <input type="text" id="tblFilter" placeholder="వెతుకు..." oninput="renderTable()" />
+      </div>
+      <div class="tbl-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th onclick="sortBy(0)">#</th>
+              <th onclick="sortBy(1)">Retailer Code ↕</th>
+              <th onclick="sortBy(2)">పేరు (Name) ↕</th>
+              <th onclick="sortBy(3)" id="col3h">Type / Place ↕</th>
+              <th onclick="sortBy(4)" id="col4h">RM / PDSE ↕</th>
+              <th class="r" onclick="sortBy(5)">0–15 Days ↕</th>
+              <th class="r" onclick="sortBy(6)">16–21 Days ↕</th>
+              <th class="r" onclick="sortBy(7)">22–30 Days ↕</th>
+              <th class="r" onclick="sortBy(8)">31–45 Days ↕</th>
+              <th class="r" onclick="sortBy(9)">46–60 Days ↕</th>
+              <th class="r" onclick="sortBy(10)">60+ Days ↕</th>
+              <th class="r" onclick="sortBy(11)">మొత్తం ↕</th>
+            </tr>
+          </thead>
+          <tbody id="tBody"></tbody>
+          <tfoot id="tFoot"></tfoot>
+        </table>
+      </div>
+      <div class="pg-info" id="pgInfo"></div>
+    </div>
+
+  </div><!-- /mainContent -->
+</div><!-- /wrap -->
+
+<script>
+/* ═══════════════════════════
+   STATE
+═══════════════════════════ */
+let DATA = [];          // parsed retailer records
+let COL3 = 'Type';     // label for column 3
+let COL4 = 'RM';       // label for column 4
+let REPORT_DATE = '';  // extracted from filename
+let sortCol = 11, sortDir = -1;
+
+const $ = id => document.getElementById(id);
+const fmtAmt = v => v === 0 ? '—' : '₹' + Math.round(Math.abs(v)).toLocaleString('en-IN');
+const fmtFull = v => (v < 0 ? '-' : '') + '₹' + Math.abs(v).toLocaleString('en-IN', {minimumFractionDigits:0, maximumFractionDigits:0});
+
+// init date
+$('hDate').textContent = new Date().toLocaleDateString('en-IN',{day:'2-digit',month:'2-digit',year:'numeric'});
+
+/* ═══════════════════════════
+   TOAST
+═══════════════════════════ */
+function toast(msg, err=false, dur=3500) {
+  const t = $('toast');
+  t.textContent = msg;
+  t.className = 'toast show' + (err ? ' err' : '');
+  clearTimeout(t._tid);
+  t._tid = setTimeout(() => t.className = 'toast', dur);
+}
+
+/* ═══════════════════════════
+   DRAG & DROP
+═══════════════════════════ */
+function onDragOver(e) { e.preventDefault(); $('uploadZone').classList.add('drag-over'); }
+function onDragLeave(e){ $('uploadZone').classList.remove('drag-over'); }
+function onDrop(e) {
+  e.preventDefault();
+  $('uploadZone').classList.remove('drag-over');
+  if (e.dataTransfer.files[0]) processFile(e.dataTransfer.files[0]);
+}
+function onFileSelect(e) { if (e.target.files[0]) processFile(e.target.files[0]); }
+
+/* ═══════════════════════════
+   EXTRACT REPORT DATE FROM FILENAME
+   e.g. "17_th_Feb_Close" → "17th Feb"
+        "19th_Feb_close"  → "19th Feb"
+        "Ageing_Report_as_of_19th_Feb_close" → "19th Feb"
+        "Mar_1st_report"  → "1st Mar"
+═══════════════════════════ */
+function extractReportDate(filename) {
+  const fn = filename.toLowerCase().replace(/[_\-\.]/g,' ');
+
+  // Month names
+  const months = {
+    jan:'Jan', feb:'Feb', mar:'Mar', apr:'Apr', may:'May', jun:'Jun',
+    jul:'Jul', aug:'Aug', sep:'Sep', oct:'Oct', nov:'Nov', dec:'Dec'
+  };
+  const ordinals = ['st','nd','rd','th'];
+
+  // Try: number + ordinal + month (e.g. "17th feb", "1st mar")
+  let m = fn.match(/(\d{1,2})\s*(st|nd|rd|th)\s*(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)/i);
+  if (m) return m[1] + m[2] + ' ' + months[m[3].toLowerCase()];
+
+  // Try: month + number + ordinal (e.g. "feb 17th")
+  m = fn.match(/(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)\s*(\d{1,2})\s*(st|nd|rd|th)?/i);
+  if (m) return m[2] + (m[3]||'') + ' ' + months[m[1].toLowerCase()];
+
+  // Try: just number + month (e.g. "19 feb")
+  m = fn.match(/(\d{1,2})\s*(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)/i);
+  if (m) return m[1] + ' ' + months[m[2].toLowerCase()];
+
+  // Fallback: return filename without extension
+  return filename.replace(/\.[^.]+$/,'').replace(/[_\-]/g,' ');
+}
+
+/* ═══════════════════════════
+   PROCESS FILE
+═══════════════════════════ */
+function processFile(file) {
+  const prog = $('uzProg');
+  prog.style.width = '0';
+  setTimeout(() => prog.style.width = '55%', 30);
+
+  $('uzTitle').textContent = '⏳ Processing...';
+  $('uzHint').textContent  = file.name;
+  $('uzIcon').textContent  = '⏳';
+
+  const reader = new FileReader();
+  reader.onload = ev => {
+    prog.style.width = '85%';
+    try {
+      const result = parseExcel(new Uint8Array(ev.target.result));
+      if (!result.data.length) throw new Error('Retailer Codes కనుగొనబడలేదు. Excel format తనిఖీ చేయండి.');
+
+      DATA = result.data;
+      COL3 = result.col3;
+      COL4 = result.col4;
+
+      // Extract report date from filename
+      const reportDate = extractReportDate(file.name);
+      REPORT_DATE = reportDate;
+
+      // update table headers
+      $('col3h').textContent = COL3 + ' ↕';
+      $('col4h').textContent = COL4 + ' ↕';
+
+      prog.style.width = '100%';
+      setTimeout(() => prog.style.width = '0', 700);
+
+      // Upload zone → success
+      $('uploadZone').classList.add('loaded');
+      $('uzIcon').textContent  = '✅';
+      $('uzTitle').textContent = '✅ ' + file.name;
+      $('uzHint').textContent  = DATA.length + ' Retailers loaded — కొత్త file కోసం మళ్ళీ click చేయండి';
+      $('uzLoaded').style.display = 'block';
+
+      // Stats bar — show report date from filename
+      const grand = DATA.reduce((a,d) => a + d.total, 0);
+      $('statsBar').classList.add('show');
+      $('sbFile').textContent       = file.name;
+      $('sbReportDate').textContent = reportDate;
+      $('sbCount').textContent      = DATA.length;
+      $('sbTotal').textContent      = fmtFull(grand);
+
+      // Column detect
+      $('colDetect').classList.add('show');
+      $('cdInfo').innerHTML = result.detectedCols.map(c => `<span class="col-tag">${c}</span>`).join(' ');
+
+      // Header — show report label (no date)
+      $('hSub').textContent = file.name;
+      $('hCount').textContent = DATA.length + ' Retailers';
+      $('hReportLabel').style.display = 'block';
+      $('hReportLabel').textContent   = '📅 Report: ' + reportDate;
+
+      // Show main
+      $('emptyState').classList.add('hide');
+      $('mainContent').style.display = 'block';
+      $('searchInput').value = '';
+      $('resultCard').style.display = 'none';
+      $('notFound').style.display   = 'none';
+      $('sugg').style.display       = 'none';
+
+      renderTable();
+      toast('✅ ' + DATA.length + ' Retailer Codes loaded! Report: ' + reportDate, false, 4000);
+      $('fileInput').value = '';
+
+    } catch(err) {
+      prog.style.width = '0';
+      $('uzIcon').textContent  = '❌';
+      $('uzTitle').textContent = '❌ Error — మళ్ళీ try చేయండి';
+      $('uzHint').textContent  = err.message;
+      $('uploadZone').classList.remove('loaded');
+      toast('❌ ' + err.message, true, 6000);
+    }
+  };
+  reader.readAsArrayBuffer(file);
+}
+
+/* ═══════════════════════════════════════════════════
+   PARSE EXCEL
+   Handles BOTH formats:
+   • File1: header at row 0, no title, code like 30105-01-ARD-0215-65
+   • File2: title at row 0, header at row 1, code like 500087-02-RC-6
+   Common: col[0]=Name+Code combined, col[8]=Code, col[9]=Name
+═══════════════════════════════════════════════════ */
+function parseExcel(buffer) {
+  const wb   = XLSX.read(buffer, {type:'array'});
+  const ws   = wb.Sheets[wb.SheetNames[0]];
+  const rows = XLSX.utils.sheet_to_json(ws, {header:1, defval:''});
+
+  // ── Find header row ──
+  let hi = -1;
+  for (let i = 0; i < Math.min(rows.length, 6); i++) {
+    const r = rows[i].map(c => String(c).trim().toLowerCase());
+    if (r.includes('retailer code') || r.includes('code')) {
+      // Make sure it's a real header (has amount column nearby)
+      if (r.some(c => c.includes('receivable') || c.includes('0-15') || c.includes('0–15') || c.includes('amount'))) {
+        hi = i; break;
+      }
+      // Accept even without amount col if has multiple expected cols
+      if (r.filter(c => c.includes('day') || c.includes('above')).length >= 2) {
+        hi = i; break;
+      }
+    }
+  }
+  if (hi === -1) throw new Error('Header row కనుగొనబడలేదు (Retailer Code column missing?)');
+
+  const headers = rows[hi].map(c => String(c).trim().toLowerCase());
+
+  // ── Robust column finder ──
+  const col = (...terms) => {
+    for (const t of terms) {
+      const idx = headers.findIndex(h => h.replace(/[\s\-–]/g,'').includes(t.replace(/[\s\-–]/g,'')));
+      if (idx >= 0) return idx;
+    }
+    return -1;
+  };
+
+  // Fixed positions (always same in both files)
+  const IX_TOTAL  = col('receivable','receivableamount','amount','outstanding','total');
+  const IX_015    = col('015days','015','0-15','0–15');
+  const IX_1621   = col('1621days','1621','16-21','16–21');
+  const IX_2230   = col('2230days','2230','22-30','22–30');
+  const IX_3145   = col('3145days','3145','31-45','31–45');
+  const IX_4660   = col('4660days','4660','46-60','46–60');
+  const IX_ABOVE  = col('above60','above 60','60+','above');
+  const IX_CODE   = col('code');          // col 8 — clean Retailer Code
+  const IX_NAME   = col('name');          // col 9
+  const IX_COL3   = col('account type','accounttype','active','status','type'); // col 10
+  const IX_COL4   = col('rm','pdse','salesman','executive','se','manager');     // col 11 or 12
+
+  // ── Determine human labels for col3, col4 ──
+  const col3Label = IX_COL3 >= 0 ? headers[IX_COL3].replace(/\b\w/g,c=>c.toUpperCase()) : 'Type';
+  const col4Label = IX_COL4 >= 0 ? headers[IX_COL4].replace(/\b\w/g,c=>c.toUpperCase()) : 'RM/PDSE';
+
+  // ── Detected columns info ──
+  const detected = [];
+  const addDet = (label, idx) => { if (idx>=0) detected.push(`${label}: col${idx+1}`); };
+  addDet('Code', IX_CODE); addDet('Name', IX_NAME);
+  addDet('Total', IX_TOTAL); addDet('0-15', IX_015);
+  addDet(col3Label, IX_COL3); addDet(col4Label, IX_COL4);
+
+  const map = {};
+
+  for (let i = hi + 1; i < rows.length; i++) {
+    const row = rows[i];
+    if (!row.length || !row.some(v => v !== '')) continue;
+
+    // ── Get Retailer Code from col[8] (most reliable) ──
+    let rc = '';
+    if (IX_CODE >= 0 && row[IX_CODE] && String(row[IX_CODE]).trim().length > 3) {
+      rc = String(row[IX_CODE]).trim();
+    }
+
+    // Fallback: scan all columns for code-like pattern
+    if (!rc) {
+      for (let c = 0; c < Math.min(row.length, 14); c++) {
+        const v = String(row[c] || '').trim();
+        // Match patterns: 30105-01-ARD-0215-65 or 500087-02-RC-6 or any alphanumeric code
+        if (v.match(/^\d{5,6}-\d{2}-[A-Z]+-\d+/i) || v.match(/^\d{5,6}-\d{2}-[A-Z]+-\d{4}-\d+/i)) {
+          rc = v; break;
+        }
+      }
+    }
+
+    // Also extract from col[0] combined text if still no code
+    if (!rc && row[0]) {
+      const col0 = String(row[0]).trim();
+      const m = col0.match(/(\d{5,6}-\d{2}-[A-Za-z]+-[\d\-]+)$/);
+      if (m) rc = m[1];
+    }
+
+    // Skip if no valid code found or it's a total row
+    if (!rc) continue;
+    if (rc.toLowerCase().includes('total') || rc.toLowerCase().includes('grand')) continue;
+    // Must contain a digit sequence
+    if (!rc.match(/\d{4,}/)) continue;
+
+    // ── Name ──
+    let name = '';
+    if (IX_NAME >= 0 && row[IX_NAME]) {
+      name = String(row[IX_NAME]).trim();
+    } else if (row[0]) {
+      // Strip code from combined col[0]
+      name = String(row[0]).trim().replace(/\d{5,6}-\d{2}-[A-Za-z]+-[\d\-]+$/, '').trim();
+    }
+
+    const g = (ix) => ix >= 0 ? (parseFloat(row[ix]) || 0) : 0;
+
+    const entry = {
+      rc,
+      name,
+      col3: IX_COL3 >= 0 ? String(row[IX_COL3] || '').trim() : '',
+      col4: IX_COL4 >= 0 ? String(row[IX_COL4] || '').trim() : '',
+      total:   g(IX_TOTAL),
+      d0_15:   g(IX_015),
+      d16_21:  g(IX_1621),
+      d22_30:  g(IX_2230),
+      d31_45:  g(IX_3145),
+      d46_60:  g(IX_4660),
+      above60: g(IX_ABOVE),
+    };
+
+    // Merge duplicate codes
+    if (map[rc]) {
+      ['total','d0_15','d16_21','d22_30','d31_45','d46_60','above60'].forEach(k => map[rc][k] += entry[k]);
+    } else {
+      map[rc] = entry;
+    }
+  }
+
+  return {
+    data: Object.values(map),
+    col3: col3Label,
+    col4: col4Label,
+    detectedCols: detected,
+  };
+}
+
+/* ═══════════════════════════
+   SEARCH
+═══════════════════════════ */
+function onSearchInput() {
+  const q = $('searchInput').value.trim().toUpperCase();
+  const sugg = $('sugg');
+  if (q.length < 2 || !DATA.length) { sugg.style.display='none'; return; }
+  const hits = DATA.filter(d =>
+    d.rc.toUpperCase().includes(q) ||
+    d.name.toUpperCase().includes(q) ||
+    d.col3.toUpperCase().includes(q) ||
+    d.col4.toUpperCase().includes(q)
+  ).slice(0, 10);
+  if (!hits.length) { sugg.style.display='none'; return; }
+  sugg.innerHTML = hits.map(d =>
+    `<div class="sugg-item" onclick="pickCode('${d.rc}')">
+       <div class="sugg-code">🏪 ${d.rc}</div>
+       <div class="sugg-name">${d.name}${d.col3?' — '+d.col3:''}${d.col4?' | '+d.col4:''}</div>
+     </div>`
+  ).join('');
+  sugg.style.display = 'block';
+}
+function onSearchKey(e) { if (e.key==='Enter') { $('sugg').style.display='none'; doSearch(); } }
+document.addEventListener('click', e => { if (!e.target.closest('.iw')) $('sugg').style.display='none'; });
+
+function pickCode(rc) {
+  $('searchInput').value = rc;
+  $('sugg').style.display = 'none';
+  doSearch();
+}
+
+function doSearch() {
+  const raw = $('searchInput').value.trim();
+  const q   = raw.toUpperCase();
+  const nf  = $('notFound'), card = $('resultCard');
+
+  // 1. Exact code match
+  let hits = DATA.filter(d => d.rc.toUpperCase() === q);
+
+  // 2. Partial name / code match
+  if (!hits.length) {
+    hits = DATA.filter(d =>
+      d.rc.toUpperCase().includes(q) ||
+      d.name.toUpperCase().includes(q) ||
+      d.col4.toUpperCase().includes(q)
+    );
+  }
+
+  if (!hits.length) {
+    card.style.display='none';
+    nf.style.display='block';
+    nf.textContent = '❌ "' + raw + '" కనుగొనబడలేదు. వేరే పేరు లేదా Code try చేయండి.';
+    return;
+  }
+  nf.style.display = 'none';
+
+  // If multiple exact name matches merge, else show first
+  if (hits.length === 1) {
+    showResult(hits[0]);
+  } else if (hits.length <= 3) {
+    // Show all as merged if same name, else show best match
+    const exactName = hits.filter(d => d.name.toUpperCase() === q);
+    showResult(exactName.length ? mergeRecs(exactName) : hits[0]);
+  } else {
+    // Many results — just show suggestions, don't auto-pick
+    showResult(hits[0]);
+  }
+
+  card.style.display = 'block';
+  card.scrollIntoView({behavior:'smooth', block:'start'});
+}
+
+function mergeRecs(arr) {
+  return arr.reduce((a,b) => ({
+    ...a,
+    total:  a.total+b.total, d0_15:a.d0_15+b.d0_15,
+    d16_21: a.d16_21+b.d16_21, d22_30:a.d22_30+b.d22_30,
+    d31_45: a.d31_45+b.d31_45, d46_60:a.d46_60+b.d46_60,
+    above60:a.above60+b.above60,
+  }));
+}
+
+/* ═══════════════════════════
+   SHOW RESULT
+═══════════════════════════ */
+function showResult(r) {
+  $('rName').textContent = r.name || r.rc;
+  $('rCode').textContent = '🏪 Retailer Code: ' + r.rc;
+  $('rTotal').textContent = fmtFull(r.total);
+
+  const metaParts = [];
+  if (r.col3) metaParts.push(`<div class="mbadge">${COL3}: <span>${r.col3}</span></div>`);
+  if (r.col4) metaParts.push(`<div class="mbadge">${COL4}: <span>${r.col4}</span></div>`);
+  $('rMeta').innerHTML = metaParts.join('');
+
+  const buckets = [
+    {lbl:'0–15 రోజులు',   v:r.d0_15,   cls:'c0', em:'✅'},
+    {lbl:'16–21 రోజులు',  v:r.d16_21,  cls:'c1', em:'🟡'},
+    {lbl:'22–30 రోజులు',  v:r.d22_30,  cls:'c2', em:'🟠'},
+    {lbl:'31–45 రోజులు',  v:r.d31_45,  cls:'c3', em:'🔴'},
+    {lbl:'46–60 రోజులు',  v:r.d46_60,  cls:'c4', em:'🚨'},
+    {lbl:'60+ రోజులు',    v:r.above60, cls:'c5', em:'⚠️'},
+  ];
+  const maxV    = Math.max(...buckets.map(b=>b.v), 1);
+  const nonZero = buckets.filter(b=>b.v>0).length;
+  $('rBuckets').textContent = nonZero;
+
+  $('agingGrid').innerHTML = buckets.map(b => `
+    <div class="ai ${b.cls} ${b.v===0?'zero':''}">
+      <div class="ap">${b.em} ${b.lbl}</div>
+      <div class="av">${fmtAmt(b.v)}</div>
+      <div class="ab"><div class="af" style="width:${b.v>0?(b.v/maxV*100).toFixed(1):0}%"></div></div>
+    </div>`).join('');
+
+  // WhatsApp — use report date from filename
+  const ds = REPORT_DATE || new Date().toLocaleDateString('en-IN',{day:'2-digit',month:'short',year:'numeric'});
+  const activeB = buckets.filter(b=>b.v>0);
+  const lines = activeB.map(b=>`${b.em} ${b.lbl}: ₹${Math.round(b.v).toLocaleString('en-IN')}`).join('\n');
+  const totalStr = Math.abs(r.total).toLocaleString('en-IN',{minimumFractionDigits:0,maximumFractionDigits:0});
+
+  $('waBox').textContent =
+`🏪 *${r.name}* గారికి,
+📋 *Retailer Code:* ${r.rc}
+
+మీ ఖాతా స్థితి వివరాలు (${ds}):
+━━━━━━━━━━━━━━━━━━━━
+
+💰 *మొత్తం బకాయి:* ₹${totalStr}
+⏰ *${activeB.length} రకాల టైమింగ్ షెడ్యూల్స్‌లో బకాయి ఉంది*
+
+📊 *వయస్సు వారీగా వివరాలు:*
+${lines}
+
+దయచేసి బకాయిని త్వరగా క్లియర్ చేయగలరు.
+
+ధన్యవాదాలు! 🙏`;
+}
+
+function copyWA() {
+  navigator.clipboard.writeText($('waBox').textContent).then(() => {
+    const b = $('copyBtn');
+    b.innerHTML = '<span>✅</span> కాపీ అయింది!';
+    b.classList.add('ok');
+    setTimeout(() => { b.innerHTML='<span>📋</span> సందేశం కాపీ చేయండి'; b.classList.remove('ok'); }, 2500);
+  });
+}
+
+/* ═══════════════════════════
+   TABLE
+═══════════════════════════ */
+function renderTable() {
+  if (!DATA.length) return;
+  const q = $('tblFilter').value.trim().toLowerCase();
+  let rows = DATA.filter(d =>
+    !q || d.rc.toLowerCase().includes(q) || d.name.toLowerCase().includes(q) ||
+    d.col3.toLowerCase().includes(q) || d.col4.toLowerCase().includes(q)
+  );
+
+  const keys = [null,'rc','name','col3','col4','d0_15','d16_21','d22_30','d31_45','d46_60','above60','total'];
+  rows.sort((a,b) => {
+    const k = keys[sortCol];
+    if (!k) return 0;
+    if (typeof a[k]==='string') return sortDir * a[k].localeCompare(b[k]);
+    return sortDir * (a[k]-b[k]);
+  });
+
+  $('tBody').innerHTML = rows.map((d,i) => `
+    <tr onclick="pickCode('${d.rc}')">
+      <td>${i+1}</td>
+      <td class="code-c">${d.rc}</td>
+      <td class="name-c" title="${d.name}">${d.name||'—'}</td>
+      <td>${d.col3||'—'}</td>
+      <td>${d.col4||'—'}</td>
+      <td class="r ${d.d0_15===0?'zv':'gv'}">${fmtAmt(d.d0_15)}</td>
+      <td class="r ${d.d16_21===0?'zv':''}">${fmtAmt(d.d16_21)}</td>
+      <td class="r ${d.d22_30===0?'zv':''}">${fmtAmt(d.d22_30)}</td>
+      <td class="r ${d.d31_45===0?'zv':'rv'}">${fmtAmt(d.d31_45)}</td>
+      <td class="r ${d.d46_60===0?'zv':'rv'}">${fmtAmt(d.d46_60)}</td>
+      <td class="r ${d.above60===0?'zv':'rv'}">${fmtAmt(d.above60)}</td>
+      <td class="tot-c ${d.total<0?'rv':''}">${fmtFull(d.total)}</td>
+    </tr>`).join('');
+
+  const S = k => rows.reduce((a,d)=>a+d[k],0);
+  $('tFoot').innerHTML = `<tr>
+    <td colspan="2">GRAND TOTAL</td>
+    <td colspan="3">${rows.length} Retailers</td>
+    <td class="r">₹${Math.round(S('d0_15')).toLocaleString('en-IN')}</td>
+    <td class="r">₹${Math.round(S('d16_21')).toLocaleString('en-IN')}</td>
+    <td class="r">₹${Math.round(S('d22_30')).toLocaleString('en-IN')}</td>
+    <td class="r">₹${Math.round(S('d31_45')).toLocaleString('en-IN')}</td>
+    <td class="r">₹${Math.round(S('d46_60')).toLocaleString('en-IN')}</td>
+    <td class="r">₹${Math.round(S('above60')).toLocaleString('en-IN')}</td>
+    <td>₹${Math.round(S('total')).toLocaleString('en-IN')}</td>
+  </tr>`;
+
+  $('pgInfo').textContent = `${rows.length} records చూపబడుతున్నాయి | Row click → Retailer వివరాలు పైన చూడండి`;
+}
+
+function sortBy(c) {
+  sortDir = sortCol===c ? -sortDir : -1;
+  sortCol = c;
+  renderTable();
+}
+</script>
+</body>
+</html>
